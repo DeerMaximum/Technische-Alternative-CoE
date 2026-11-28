@@ -55,11 +55,17 @@ class DeviceChannelBinary(CoordinatorEntity, BinarySensorEntity):
         self._attr_unique_id: str = f"ta-coe-digital-can{self._can_id}-{self._id}"
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return the state of the sensor."""
-        channel_raw: dict[str, Any] = self._coordinator.data[self._can_id][TYPE_BINARY][
-            self._id
-        ]
+        channel_raw: dict[str, Any] | None = (
+            self._coordinator.data
+            .get(self._can_id, {})
+            .get(TYPE_BINARY, {})
+            .get(self._id)
+        )
+
+        if channel_raw is None:
+            return None
 
         value: str = channel_raw["value"]
 

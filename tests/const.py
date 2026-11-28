@@ -79,3 +79,39 @@ DUMMY_CONFIG_ENTRY: dict[str, Any] = {
         CONF_DIGITAL_ENTITIES: [{"id": 1, "entity_id": "binary_sensor.coe_digital"}],
     },
 }
+
+DUMMY_DEVICE_API_DATA_UNITLESS: dict[str, Any] = {
+    "digital": [{"value": True, "unit": 43}],
+    "analog": [
+        {"value": 56.0, "unit": 0},
+        {"value": 50, "unit": 11},
+        {"value": 60, "unit": 12},
+        {"value": 60, "unit": 19},
+    ],
+    "last_update_unix": 1680410064.03764 + 100,
+    "last_update": "2023-04-01T12:01:40",
+}
+
+DUMMY_DEVICE_API_DATA_ZERO: dict[str, Any] = {
+    "digital": [{"value": True, "unit": 43}],
+    "analog": [
+        {"value": 0, "unit": 0},
+        {"value": 50, "unit": 11},
+        {"value": 60, "unit": 12},
+        {"value": 60, "unit": 19},
+    ],
+    "last_update_unix": 1680410064.03764 + 200,
+    "last_update": "2023-04-01T12:03:20",
+}
+
+DUMMY_DEVICE_API_DATA_NO_DIGITAL: dict[str, Any] = {
+    "digital": [],
+    "analog": [
+        {"value": 34.4, "unit": 1},
+        {"value": 50, "unit": 11},
+        {"value": 60, "unit": 12},
+        {"value": 60, "unit": 19},
+    ],
+    "last_update_unix": 1680410064.03764 + 300,
+    "last_update": "2023-04-01T12:05:00",
+}
