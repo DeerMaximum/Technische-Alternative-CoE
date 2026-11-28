@@ -54,24 +54,34 @@ class DeviceChannelSensor(CoordinatorEntity, SensorEntity):
         self._attr_name: str = f"CoE Analog - CAN{self._can_id} {self._id}"
         self._attr_unique_id: str = f"ta-coe-analog-can{self._can_id}-{self._id}"
 
-    @property
-    def native_value(self) -> str:
-        """Return the state of the sensor."""
-        channel_raw: dict[str, Any] = self._coordinator.data[self._can_id][TYPE_SENSOR][
-            self._id
-        ]
+    def _get_channel_data(self) -> dict[str, Any] | None:
+        """Return the raw data of this channel, if available."""
+        return (
+            self._coordinator.data
+            .get(self._can_id, {})
+            .get(TYPE_SENSOR, {})
+            .get(self._id)
+        )
 
-        value: str = channel_raw["value"]
+    @property
+    def native_value(self) -> str | float | None:
+        """Return the state of the sensor."""
+        channel_raw: dict[str, Any] | None = self._get_channel_data()
+
+        if channel_raw is None:
+            return None
+
+        value: str | float = channel_raw["value"]
 
         return value
 
     @property
-    def native_unit_of_measurement(self) -> str:
+    def native_unit_of_measurement(self) -> str | None:
         """Return the unit of measurement of this entity, if any."""
+        channel_raw: dict[str, Any] | None = self._get_channel_data()
 
-        channel_raw: dict[str, Any] = self._coordinator.data[self._can_id][TYPE_SENSOR][
-            self._id
-        ]
+        if channel_raw is None:
+            return None
 
         unit: str = channel_raw["unit"]
 
@@ -91,8 +101,9 @@ class DeviceChannelSensor(CoordinatorEntity, SensorEntity):
     @property
     def device_class(self) -> SensorDeviceClass | None:
         """Return the device class of this entity, if any."""
-        channel_raw: dict[str, Any] = self._coordinator.data[self._can_id][TYPE_SENSOR][
-            self._id
-        ]
+        channel_raw: dict[str, Any] | None = self._get_channel_data()
+
+        if channel_raw is None:
+            return None
 
         return DEFAULT_DEVICE_CLASS_MAP.get(channel_raw["unit"], None)
