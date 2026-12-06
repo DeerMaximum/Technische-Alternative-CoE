@@ -2177,7 +2177,7 @@ wheels = [
 
 [[package]]
 name = "ta-coe"
-version = "2.1.10"
+version = "2.1.11"
 source = { virtual = "." }
 default-groups = "all"
 dependencies = [
