@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from ta_cmi import ApiError, ChannelMode, CoE, CoEChannel
+from ta_cmi import ChannelMode, CoE, CoEChannel
 
 from .const import DOMAIN, TYPE_BINARY, TYPE_SENSOR, _LOGGER
 
@@ -83,5 +83,5 @@ class CoEDataUpdateCoordinator(DataUpdateCoordinator):
                         }
 
             return return_data
-        except ApiError as err:
+        except Exception as err:
             raise UpdateFailed(err) from err

@@ -1,12 +1,14 @@
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant.common import MockConfigEntry
-from ta_cmi import CoEServerConfig
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+from ta_cmi import ApiError, CoEServerConfig
 
 from custom_components.ta_coe import (
     CONF_ANALOG_ENTITIES,
@@ -16,6 +18,7 @@ from custom_components.ta_coe import (
     DOMAIN,
     FREE_SLOT_MARKER_ANALOG,
     FREE_SLOT_MARKER_DIGITAL,
+    CoEDataUpdateCoordinator,
 )
 from tests.const import (
     COEAPI_PACKAGE,
@@ -128,3 +131,112 @@ async def test_config_migration_downgrade(
 
     assert dict(conf_entry.data) == ENTRY_DATA
     assert conf_entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+async def test_setup_retries_when_server_unreachable(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that setup is retried when the CoE server is not reachable."""
+    with (
+        patch(
+            COEAPI_PACKAGE,
+            side_effect=ApiError("Could not connect"),
+        ),
+        patch(
+            COE_CHECK_SERVER_VERSION_PACKAGE,
+            side_effect=ApiError("Could not connect"),
+        ),
+    ):
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_setup_retries_when_server_config_unreachable(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that a failing CoE server config request leads to a retry."""
+    with (
+        patch(COEAPI_PACKAGE, return_value=DUMMY_DEVICE_API_DATA),
+        patch(
+            COE_CHECK_SERVER_VERSION_PACKAGE,
+            side_effect=ApiError("Could not connect"),
+        ),
+    ):
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_setup_recovers_when_server_becomes_available(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that the entry recovers on its own once the server is reachable."""
+    server_config = CoEServerConfig(coe_version=1)
+
+    with (
+        patch(COEAPI_PACKAGE, side_effect=ApiError("Could not connect")),
+        patch(
+            COE_CHECK_SERVER_VERSION_PACKAGE,
+            side_effect=ApiError("Could not connect"),
+        ),
+        patch(OBSERVER_GET_ALL_STATES),
+        patch(REFRESH_TASK_START_PACKAGE),
+    ):
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+        with (
+            patch(COEAPI_PACKAGE, return_value=DUMMY_DEVICE_API_DATA),
+            patch(COE_CHECK_SERVER_VERSION_PACKAGE, return_value=server_config),
+            patch(COE_VERSION_CHECK_PACKAGE, return_value=None),
+        ):
+            # Simulate the add-on finishing its start
+            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+            await hass.async_block_till_done(wait_background_tasks=True)
+
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("sensor.coe_analog_can1_1").state == "34.4"
+    assert hass.states.get("binary_sensor.coe_digital_can1_1").state == "on"
+
+
+async def test_entities_added_when_channels_appear_later(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test that entities are added once the CoE server reports channels."""
+    server_config = CoEServerConfig(coe_version=1)
+
+    with (
+        patch(COEAPI_PACKAGE, return_value=None),
+        patch(COE_CHECK_SERVER_VERSION_PACKAGE, return_value=server_config),
+        patch(COE_VERSION_CHECK_PACKAGE, return_value=None),
+        patch(OBSERVER_GET_ALL_STATES),
+        patch(REFRESH_TASK_START_PACKAGE),
+    ):
+        with patch("custom_components.ta_coe.PLATFORMS", [Platform.SENSOR]):
+            assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert mock_config_entry.state is ConfigEntryState.LOADED
+        # The CoE server has no data yet, so no entities exist
+        assert hass.states.get("sensor.coe_analog_can1_1") is None
+
+        coordinator: CoEDataUpdateCoordinator = hass.data[DOMAIN][
+            mock_config_entry.entry_id
+        ]["coordinator"]
+
+    with (
+        patch(COEAPI_PACKAGE, return_value=DUMMY_DEVICE_API_DATA),
+        patch(COE_VERSION_CHECK_PACKAGE, return_value=None),
+    ):
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.coe_analog_can1_1").state == "34.4"
+    assert hass.states.get("sensor.coe_analog_can20_1").state == "34.4"
