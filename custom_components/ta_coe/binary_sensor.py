@@ -15,6 +15,7 @@ from .const import (
     DOMAIN,
     TYPE_BINARY,
 )
+from .entities import async_setup_channel_entities
 
 
 async def async_setup_entry(
@@ -27,16 +28,13 @@ async def async_setup_entry(
         "coordinator"
     ]
 
-    entities: list[DeviceChannelBinary] = []
-
-    for can_id in coordinator.data:
-        for index in coordinator.data[can_id][TYPE_BINARY]:
-            channel: DeviceChannelBinary = DeviceChannelBinary(
-                coordinator, can_id, index
-            )
-            entities.append(channel)
-
-    async_add_entities(entities)
+    async_setup_channel_entities(
+        config_entry,
+        coordinator,
+        TYPE_BINARY,
+        DeviceChannelBinary,
+        async_add_entities,
+    )
 
 
 class DeviceChannelBinary(CoordinatorEntity, BinarySensorEntity):

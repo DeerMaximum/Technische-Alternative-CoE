@@ -6,7 +6,7 @@ import dataclasses
 from datetime import timedelta
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryNotReady
 from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -71,9 +71,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
-    await coordinator.async_config_entry_first_refresh()
+    try:
+        # Probe the CoE server first: if it is not reachable yet (e.g. the
+        # add-on starts after Home Assistant), the setup must be retried
+        # instead of failing permanently.
+        server_config = await coe.get_server_config()
+    except Exception as err:
+        raise ConfigEntryNotReady(f"CoE server not reachable: {err}") from err
 
-    server_config = await coe.get_server_config()
+    await coordinator.async_config_entry_first_refresh()
 
     _LOGGER.debug(f"CoE server config: Version={server_config.coe_version}")
 
@@ -102,15 +108,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_websocket_commands(hass)
     await async_register_panel(hass)
 
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
     if (
         len(send_config.get(CONF_ANALOG_ENTITIES, []))
         + len(send_config.get(CONF_DIGITAL_ENTITIES, []))
         > 0
     ):
-        await observer.get_all_states()
+        try:
+            await observer.get_all_states()
+        except Exception as err:
+            raise ConfigEntryNotReady(f"CoE server not reachable: {err}") from err
+
         await task.start()
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
 

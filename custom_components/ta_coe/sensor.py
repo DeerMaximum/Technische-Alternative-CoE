@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import CoEDataUpdateCoordinator
 from .const import DEFAULT_DEVICE_CLASS_MAP, DOMAIN, TYPE_SENSOR
+from .entities import async_setup_channel_entities
 
 
 async def async_setup_entry(
@@ -27,23 +28,20 @@ async def async_setup_entry(
         "coordinator"
     ]
 
-    entities: list[DeviceChannelSensor] = []
-
-    for can_id in coordinator.data:
-        for index in coordinator.data[can_id][TYPE_SENSOR]:
-            channel: DeviceChannelSensor = DeviceChannelSensor(
-                coordinator, can_id, index
-            )
-            entities.append(channel)
-
-    async_add_entities(entities)
+    async_setup_channel_entities(
+        config_entry,
+        coordinator,
+        TYPE_SENSOR,
+        DeviceChannelSensor,
+        async_add_entities,
+    )
 
 
 class DeviceChannelSensor(CoordinatorEntity, SensorEntity):
     """Representation of an CoE channel."""
 
     def __init__(
-        self, coordinator: CoEDataUpdateCoordinator, can_id: int, channel_id: str
+        self, coordinator: CoEDataUpdateCoordinator, can_id: int, channel_id: int
     ) -> None:
         """Initialize."""
         super().__init__(coordinator)
