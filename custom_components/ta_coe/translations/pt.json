@@ -4,7 +4,8 @@
       "user": {
         "title": "Configurar o servidor CoE",
         "data": {
-          "host": "Endereço de base (http://IP:PORT)"
+          "host": "Endereço de base (http://IP:PORT)",
+          "can_ids": "CAN-IDs de destino (separados por vírgulas)"
         }
       }
     },
@@ -13,6 +14,7 @@
     },
     "error": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "invalid_can_id": "CAN-ID inválido",
       "unknown": "[%key:common::config_flow::error::unknown%]"
     }
   },
@@ -21,13 +23,34 @@
       "init": {
         "title": "Opcções",
         "data": {
-          "scan_interval": "Intervalo de atualização (minutos)"
+          "scan_interval": "Intervalo de atualização (minutos)",
+          "can_ids": "CAN-IDs de destino (separados por vírgulas)"
         }
       }
     },
     "error": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "invalid_can_id": "CAN-ID inválido",
       "unknown": "[%key:common::config_flow::error::unknown%]"
+    }
+  },
+  "issues": {
+    "add_missing_can_id": {
+      "title": "Adicionar CAN-ID em falta",
+      "fix_flow": {
+        "step": {
+          "form": {
+            "title": "Adicionar CAN-ID em falta",
+            "description": "Adicione os CAN-IDs definidos como destinos na configuração CoE.",
+            "data": {
+              "can_ids": "CAN-IDs de destino (separados por vírgulas)"
+            }
+          }
+        },
+        "error": {
+          "invalid_can_id": "CAN-ID inválido"
+        }
+      }
     }
   }
 }
